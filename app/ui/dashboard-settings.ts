@@ -754,6 +754,9 @@ export const newNotificationDisplaySetting = new ConfigSettingEnum<NewNotificati
 
 /** Whether a newly posted phone notification from this app pops up on the glasses (the global setting, then the app's filter toggle). */
 export function shouldPopUpNewNotification(packageName: string): boolean {
+  // CrossPlay: discreet mode keeps a new notification off the display unless its own switch allows it. The keys are
+  // DISCREET_KEYS in app/crossplay/discreet.ts, written out here because this file takes no new import (CROSSPLAY.md).
+  if (getBooleanSetting("crossplay.discreet.on", false) && !getBooleanSetting("crossplay.discreet.popups", false)) return false;
   return newNotificationDisplaySetting.get() !== "off" && shouldShowNotificationOnGlasses(packageName);
 }
 

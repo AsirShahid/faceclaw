@@ -77,6 +77,7 @@ import { type InputEvent } from "../ui/gestures";
 import { registerSystemTools } from "../assistant/system-tools";
 import { updateGlassesPresence } from "./glasses-presence";
 import { deviceLogScreen, noteDeviceLog } from "../crossplay/device-log-runtime";
+import { discreetBrightness, discreetIgnoresHeadTilt, discreetScreenTimeoutMs } from "../crossplay/discreet-runtime";
 import { timerEngine } from "../apps/timer/timer-engine";
 import { registerNavigateTools } from "../assistant/navigate-tools";
 import { registerRoamTools } from "../assistant/roam-tools";
@@ -457,8 +458,9 @@ class DashboardController {
         // surface, so their repaints go through the shell render path.
         requestRender: () => this.requestShellRender(),
       },
+      // CrossPlay: discreet mode turns the display off sooner (app/crossplay/discreet.ts).
       getScreenTimeoutMs: () =>
-        this.glassesLocked ? LOCK_SCREEN_TIMEOUT_MS : screenTimeoutSettingToMs(screenTimeoutSetting.get()),
+        discreetScreenTimeoutMs(this.glassesLocked ? LOCK_SCREEN_TIMEOUT_MS : screenTimeoutSettingToMs(screenTimeoutSetting.get())),
       requestShellRender: () => this.requestShellRender(),
       prepareVoiceCapture: () => this.prepareVoiceCapture(),
       onKeyboardInputChanged: (session) => {
@@ -1138,7 +1140,8 @@ class DashboardController {
    */
   private pushBrightness(force = false): void {
     if (!this.communicator) return;
-    const preferences = getBrightnessPreferences();
+    // CrossPlay: discreet mode holds the brightness to its limit.
+    const preferences = discreetBrightness(getBrightnessPreferences());
     const value = JSON.stringify(preferences);
     if (!force && value === this.lastPushedBrightness) return;
     this.lastPushedBrightness = value;
@@ -1601,7 +1604,7 @@ class DashboardController {
       // ahead of them. Mirrors ensurePreviewDisplay.
       // The paired glasses' screen: the G2's 640x480 or the RayNeo iO's 540x220.
       await communicator.configureCompositorScreen(screenWidth(), screenHeight());
-      await communicator.configureBrightness(getBrightnessPreferences());
+      await communicator.configureBrightness(discreetBrightness(getBrightnessPreferences()));
       this.voiceWakeSent = null;
       this.syncVoiceWake(communicator);
       this.offState = communicator.onStateChange((state) => {
@@ -2560,6 +2563,8 @@ class DashboardController {
       }
       const inputEvent = rawInputEventToInputEvent(event);
       if (!acceptInput(inputEvent)) return;
+      // CrossPlay: in discreet mode a tilt of the head does not wake the display.
+      if (inputEvent.type === "display-wake" && event.eventType === OsEventTypeList.HEAD_UP_EVENT && discreetIgnoresHeadTilt()) return;
       // The gesture, plus which app is on screen and whether input goes to it,
       // the sidebar, or a shell overlay. Java only knows the raw event codes,
       // and without the target the export says what was pressed but not who

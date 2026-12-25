@@ -55,6 +55,7 @@ function settingsEnv(initialUrl = '', initialModel = 'openai-compatible', glasse
   });
   const load = loader({ global: { isIOS: ios, isAndroid: !ios } }, {
     './remote-input-menu': { remoteInputMenuItem: () => ({ label: 'Remote input' }) },
+    '../../crossplay/discreet-menu': { discreetMenuItems: () => [{ label: 'Discreet mode' }] },
     '@nativescript/core': { knownFolders: {} },
     '../../graphics/ui-fonts': { getDefaultSmallFont: () => ({}) },
     '../../graphics/logo': { getDashboardLogo: () => null },

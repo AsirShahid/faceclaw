@@ -1,4 +1,5 @@
 import { remoteInputMenuItem } from "./remote-input-menu";
+import { discreetMenuItems } from "../../crossplay/discreet-menu";
 import { knownFolders } from "@nativescript/core";
 import { getDefaultSmallFont } from "../../graphics/ui-fonts";
 import type { GrayImage } from "../../graphics/image";
@@ -142,6 +143,8 @@ function settingsSections(): SettingsSection[] {
             shell.noteUserActivity();
           },
         }),
+        // CrossPlay: discreet mode, a dim display that turns off sooner and does not light up unasked.
+        ...discreetMenuItems(),
         toggleSettingMenuItem(lockScreenEnabledSetting),
         // A band (at one of five heights) / Tall / Full Screen; the
         // dashboard controller moves or reflows windows on change.
