@@ -46,6 +46,7 @@ glasses: it posts publicly as him.
 | --- | --- | --- | --- |
 | "Hey Even" does nothing until it is turned on at Settings > Voice > Wakeword Action. Voice input starts from a gesture only. Upstream starts voice input on the wakeword. | one line in `app/ui/dashboard-settings.ts` | Ignore | `tests/crossplay-defaults.test.cjs` |
 | Colemak for a Bluetooth keyboard paired with the glasses, at Settings > Keyboard > Bluetooth keyboard > Layout. Shift, Caps Lock, key repeat and Ctrl chords follow the Colemak letter. Keybindings stay on the physical keys, and Caps Lock is still Caps Lock. | `app/g2/keyboard/keys.ts`, `app/g2/keyboard/service.ts`, `app/ui/keyboard-settings.ts`, and three lines in upstream's `tests/keybinding-settings.test.cjs` | US (QWERTY) | `tests/keyboard-layout.test.cjs` |
+| AI Chat's menu begins with "Ask again": the questions already asked, the open conversation's first, newest first, each once, up to eight. Choosing one sends it, so a ring or a watch can ask without a word being spoken. Upstream's menu begins with "New session", which is now second. | `app/apps/ai-chat/ai-chat-app.ts` | on; nothing to set | `tests/ai-chat-ask-again.test.cjs` |
 
 The wakeword entry changes what Faceclaw does when the glasses report the wakeword. Whether the
 G2's own keyword spotter keeps running inside the glasses while the action is Ignore has not been
