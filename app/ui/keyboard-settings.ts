@@ -5,7 +5,14 @@ import {
   type KeyboardAdvert, type KeyboardBond, type KeyboardBonds,
 } from "../g2/keyboard/protocol";
 import { keyboardService } from "../g2/keyboard/service";
-import { ConfigSettingString, textSettingMenuItem } from "./dashboard-settings";
+import {
+  DEFAULT_KEYBOARD_LAYOUT,
+  KEYBOARD_LAYOUTS,
+  KEYBOARD_LAYOUT_KEY,
+  parseKeyboardLayout,
+  type KeyboardLayout,
+} from "../g2/keyboard/keys";
+import { ConfigSettingEnum, ConfigSettingString, enumSettingMenuItem, textSettingMenuItem } from "./dashboard-settings";
 import type { LayerContext } from "./layers";
 import { drawRightValueMenuItem, MenuLayer, openModalMenu, TextPageLayer, type MenuItem } from "./menu";
 
@@ -23,6 +30,31 @@ const pairingCodeSetting = new ConfigSettingString({
   label: "Code on keyboard",
   defaultValue: "",
   normalize: (value) => (value ?? "").replace(/\D/g, "").slice(0, 6),
+});
+
+const KEYBOARD_LAYOUT_LABELS: Record<KeyboardLayout, string> = {
+  us: "US (QWERTY)",
+  colemak: "Colemak",
+};
+
+/**
+ * The letter layout of the keyboard. The keyboard service reads the same
+ * storage key on every key press (app/g2/keyboard/service.ts); the
+ * translation is in app/g2/keyboard/keys.ts.
+ */
+export const keyboardLayoutSetting = new ConfigSettingEnum<KeyboardLayout>({
+  id: "keyboard-layout",
+  label: "Layout",
+  storageKey: KEYBOARD_LAYOUT_KEY,
+  defaultValue: DEFAULT_KEYBOARD_LAYOUT,
+  values: KEYBOARD_LAYOUTS,
+  normalize: parseKeyboardLayout,
+  formatValue: (value) => KEYBOARD_LAYOUT_LABELS[value],
+  description:
+    "Which letters the keyboard types. Choose Colemak for a keyboard that sends plain US key positions; " +
+    "leave it on US if the keyboard already remaps itself. Keybindings stay on the physical keys.",
+  // Not one of upstream's settings: keep it out of the statistics upstream collects.
+  reportInAnalytics: false,
 });
 
 const sixDigits = (value: number): string => {
@@ -315,6 +347,8 @@ class KeyboardSettingsLayer extends MenuLayer {
       if (snapshot.state === "error") rows.splice(1, 0, manage);
       else rows.push(manage);
     }
+    // Last, in every state: the layout can be chosen before a keyboard is paired.
+    rows.push(enumSettingMenuItem(keyboardLayoutSetting));
     const firstAction = rows.findIndex((row) => row.disabled !== true);
     if (shape !== this.shape) {
       this.shape = shape;

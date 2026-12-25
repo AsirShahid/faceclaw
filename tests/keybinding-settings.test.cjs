@@ -173,12 +173,15 @@ test('keyboard settings: manage an old address after a full-table error, with no
     },
   };
   const { keyboardSettingsMenuItem } = load('app/ui/keyboard-settings.ts', {
-    '../graphics/ui-fonts': fonts, './menu': menu, './dashboard-settings': { ConfigSettingString: class {} },
+    '../graphics/ui-fonts': fonts, './menu': menu,
+    './dashboard-settings': { ConfigSettingString: class {}, ConfigSettingEnum: class {}, enumSettingMenuItem: () => ({ label: 'Layout' }) },
+    '../g2/keyboard/keys': require('../.test-build/app/g2/keyboard/keys.js'),
     '../g2/keyboard/bridge': require('../.test-build/app/g2/keyboard/bridge.js'),
     '../g2/keyboard/protocol': require('../.test-build/app/g2/keyboard/protocol.js'),
     '../g2/keyboard/service': { keyboardService: service },
   });
   keyboardSettingsMenuItem().onSelect(f.ctx);
+  assert.equal(f.labels().at(-1), 'Layout');
   await f.choose('Manage pairings');
   assert.match(f.labels()[0], /5 of 5/);
   await f.choose(bond.address + ' random');

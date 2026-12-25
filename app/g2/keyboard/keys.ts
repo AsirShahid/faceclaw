@@ -1,6 +1,6 @@
 /**
  * Key events as the rest of Faceclaw sees them, and the translation from the
- * keyboard bridge's raw HID transitions: layout (US only for now), modifier
+ * keyboard bridge's raw HID transitions: layout (US or Colemak letters), modifier
  * and Caps Lock state, and typematic repeat, which a BLE keyboard never sends
  * (its report just stays asserted). The translation tables follow the Glassly
  * app's (GlassesKeyboardInput.ts, MIT).
@@ -38,6 +38,33 @@ const HID_PAGE_CONSUMER = 12;
 /** A mouse's buttons, which arrive here as keys: usage 1 is the left button, 2 the right, 3 the middle. */
 export const HID_PAGE_BUTTON = 9;
 const USAGE_CAPS_LOCK = 57;
+/** The letter usages run A to Z in alphabetical order, whatever is printed on the key. */
+const USAGE_LETTER_A = 4;
+const USAGE_LETTER_Z = 29;
+const USAGE_SEMICOLON = 51;
+
+/**
+ * The letter layouts the translator knows. Digits, punctuation and named keys
+ * are US in both; Colemak moves 17 keys (16 letters and the semicolon). Caps
+ * Lock stays Caps Lock in both.
+ */
+export const KEYBOARD_LAYOUTS = ["us", "colemak"] as const;
+export type KeyboardLayout = (typeof KEYBOARD_LAYOUTS)[number];
+export const DEFAULT_KEYBOARD_LAYOUT: KeyboardLayout = "us";
+/** Settings-store key of the chosen layout (the Layout row in app/ui/keyboard-settings.ts). */
+export const KEYBOARD_LAYOUT_KEY = "keyboard.layout";
+
+/** A stored value as a layout; anything unknown reads as the default. */
+export function parseKeyboardLayout(value: string | null | undefined): KeyboardLayout {
+  return KEYBOARD_LAYOUTS.includes(value as KeyboardLayout) ? (value as KeyboardLayout) : DEFAULT_KEYBOARD_LAYOUT;
+}
+
+/**
+ * Colemak: what the key at each US letter position, a to z, types. The key
+ * where US has P types ";", and the key where US has ";" types "o".
+ */
+const COLEMAK_BY_US_LETTER = "abcsftdhuneimky;qprglvwxjz";
+const COLEMAK_ON_SEMICOLON_KEY = "o";
 
 /** [unshifted, shifted, code] for US-layout punctuation on the keyboard page. */
 const PUNCTUATION: Record<number, [string, string, string]> = {
@@ -130,13 +157,27 @@ const MODIFIER_USAGES: Record<number, keyof KeyModifiers> = {
 
 type Translated = { key: string; code: string; text?: string };
 
-/** One HID usage under the US layout. Caps Lock only affects letters. */
-export function translateUsage(page: number, usage: number, shift: boolean, capsLock: boolean): Translated {
+/** One HID usage under `layout` (US when not given). Caps Lock only affects letters. */
+export function translateUsage(
+  page: number,
+  usage: number,
+  shift: boolean,
+  capsLock: boolean,
+  layout: KeyboardLayout = DEFAULT_KEYBOARD_LAYOUT,
+): Translated {
   if (page === HID_PAGE_KEYBOARD) {
-    if (usage >= 4 && usage <= 29) {
-      const lower = String.fromCharCode(97 + usage - 4);
-      const key = shift !== capsLock ? lower.toUpperCase() : lower;
-      return { key, code: `Key${lower.toUpperCase()}`, text: key };
+    if (usage >= USAGE_LETTER_A && usage <= USAGE_LETTER_Z) {
+      const index = usage - USAGE_LETTER_A;
+      const usLetter = String.fromCharCode("a".charCodeAt(0) + index);
+      // `code` names the physical key, so it stays put when the layout moves the letter.
+      const code = `Key${usLetter.toUpperCase()}`;
+      const typed = layout === "colemak" ? COLEMAK_BY_US_LETTER[index]! : usLetter;
+      if (typed === ";") {
+        const key = shift ? ":" : ";";
+        return { key, code, text: key };
+      }
+      const key = shift !== capsLock ? typed.toUpperCase() : typed;
+      return { key, code, text: key };
     }
     if (usage >= 30 && usage <= 39) {
       const index = usage - 30;
@@ -144,6 +185,10 @@ export function translateUsage(page: number, usage: number, shift: boolean, caps
       return { key, code: `Digit${DIGITS[index]}`, text: key };
     }
     if (usage === 44) return { key: " ", code: "Space", text: " " };
+    if (layout === "colemak" && usage === USAGE_SEMICOLON) {
+      const key = shift !== capsLock ? COLEMAK_ON_SEMICOLON_KEY.toUpperCase() : COLEMAK_ON_SEMICOLON_KEY;
+      return { key, code: PUNCTUATION[USAGE_SEMICOLON]![2], text: key };
+    }
     const punctuation = PUNCTUATION[usage];
     if (punctuation) {
       const key = shift ? punctuation[1] : punctuation[0];
@@ -175,6 +220,8 @@ export type KeyTranslatorOptions = {
   now?: () => number;
   setTimer?: (callback: () => void, delayMs: number) => unknown;
   clearTimer?: (handle: unknown) => void;
+  /** The letter layout, asked for on every key so a changed setting applies to the next one. */
+  layout?: () => KeyboardLayout;
   /** Hold time before the first repeat, and the gap between repeats. */
   repeatDelayMs?: number;
   repeatIntervalMs?: number;
@@ -196,6 +243,7 @@ export class KeyTranslator {
   private readonly clearTimer: (handle: unknown) => void;
   private readonly repeatDelayMs: number;
   private readonly repeatIntervalMs: number;
+  private readonly layout: () => KeyboardLayout;
   private readonly held = new Set<string>();
   private modifiers: KeyModifiers = { shift: false, ctrl: false, alt: false, meta: false };
   private capsLock = false;
@@ -209,6 +257,7 @@ export class KeyTranslator {
     this.clearTimer = options.clearTimer ?? ((handle) => clearTimeout(handle as ReturnType<typeof setTimeout>));
     this.repeatDelayMs = options.repeatDelayMs ?? REPEAT_DELAY_MS;
     this.repeatIntervalMs = options.repeatIntervalMs ?? REPEAT_INTERVAL_MS;
+    this.layout = options.layout ?? (() => DEFAULT_KEYBOARD_LAYOUT);
   }
 
   /** Apply the transitions one input report produced, in order. */
@@ -265,7 +314,7 @@ export class KeyTranslator {
   }
 
   private emit(phase: "down" | "up", page: number, usage: number, repeat: boolean): void {
-    const translated = translateUsage(page, usage, this.modifiers.shift, this.capsLock);
+    const translated = translateUsage(page, usage, this.modifiers.shift, this.capsLock, this.layout());
     const event: KeyEvent = {
       phase,
       key: translated.key,

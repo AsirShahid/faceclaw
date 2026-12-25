@@ -25,7 +25,7 @@ import {
 import { KeyboardBridge, type KeyboardBridgeSnapshot, type SavedKeyboard } from "./bridge";
 import type { HidPointerSample } from "./hid";
 import { KeyRouter } from "./key-router";
-import { KeyTranslator, type KeyEvent } from "./keys";
+import { DEFAULT_KEYBOARD_LAYOUT, KEYBOARD_LAYOUT_KEY, KeyTranslator, parseKeyboardLayout, type KeyEvent } from "./keys";
 import { PointerInput } from "./pointer";
 
 declare const java: any;
@@ -93,7 +93,11 @@ class KeyboardService {
     noteActivity: () => shell.noteUserActivity(),
     log: (line) => console.log(`[keyboard] ${line}`),
   });
-  private readonly translator = new KeyTranslator({ emit: (event) => this.router.handleKey(event) });
+  private readonly translator = new KeyTranslator({
+    emit: (event) => this.router.handleKey(event),
+    // Read on every key (the settings store caches it), so a changed Layout applies at once.
+    layout: () => parseKeyboardLayout(getStringSetting(KEYBOARD_LAYOUT_KEY, DEFAULT_KEYBOARD_LAYOUT)),
+  });
   /** The touchpad's buttons and wheel go in as keys; see pointer.ts. */
   private readonly pointer = new PointerInput({
     buttons: (events) => this.translator.handle(events),
