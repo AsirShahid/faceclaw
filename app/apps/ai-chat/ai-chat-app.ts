@@ -17,6 +17,30 @@ import { VoiceDraft } from "./voice-draft";
 const SCROLLBAR_WIDTH = 2;
 const SCROLLBAR_GAP = 11;
 
+/** How many earlier questions the "Ask again" menu offers. */
+const ASK_AGAIN_LIMIT = 8;
+
+/**
+ * The questions already asked, newest first and each once, for the "Ask again"
+ * menu: a ring or a watch can then put a question to the assistant without a
+ * word being spoken. `transcripts` is in the order they should be read, the
+ * newest conversation first.
+ */
+export function askedBefore(transcripts: readonly (readonly AssistantTranscriptEntry[])[], limit = ASK_AGAIN_LIMIT): string[] {
+  const seen = new Set<string>();
+  const questions: string[] = [];
+  for (const transcript of transcripts) {
+    for (let i = transcript.length - 1; i >= 0 && questions.length < limit; i--) {
+      const entry = transcript[i];
+      const text = entry.role === "user" ? entry.text.replace(/\s+/g, " ").trim() : "";
+      if (!text || seen.has(text.toLowerCase())) continue;
+      seen.add(text.toLowerCase());
+      questions.push(text);
+    }
+  }
+  return questions;
+}
+
 class AiChatLayer implements Layer {
   readonly acceptsDirectional = true;
   private firstLine: number | null = null; // null follows the streaming tail
@@ -39,6 +63,12 @@ class AiChatLayer implements Layer {
   send(text: string): void {
     this.firstLine = null;
     shell.sendToAssistant(text, false);
+  }
+  /** The questions of every conversation: the open one first, then the others from the newest. */
+  private asked(): string[] {
+    const open = this.conversations.current();
+    const others = [...this.conversations.list()].reverse().filter((item) => item.id !== open.id);
+    return askedBefore([open, ...others].map((item) => item.session?.transcript ?? item.history?.transcript ?? []));
   }
   paint(ctx: LayerContext): GrayImage {
     const size = ctx.stack.getBaseSize();
@@ -128,6 +158,11 @@ class AiChatLayer implements Layer {
     const submenu = (ctx: LayerContext, title: string, items: MenuItem[]) => ctx.stack.push(new WindowMenuLayer(title, items));
     return [
       ...(external ? [{ label: "Sessions and model managed by bridge", disabled: true, onSelect: () => {} }] : []),
+      { label: "Ask again", disabled: () => busy() || this.asked().length === 0, onSelect: (ctx) => submenu(ctx, "Ask again",
+        this.asked().map((question) => ({
+          label: question,
+          onSelect: (pickCtx) => { pickCtx.stack.clearToBase(); this.send(question); },
+        }))) },
       { label: "New session", disabled: () => external || busy(), onSelect: (ctx) => {
         if (this.conversations.create()) ctx.stack.clearToBase();
       } },
