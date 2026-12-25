@@ -76,6 +76,7 @@ import { NotificationPopupDelay, notificationPopupDelayMs } from "../ui/shell/no
 import { type InputEvent } from "../ui/gestures";
 import { registerSystemTools } from "../assistant/system-tools";
 import { updateGlassesPresence } from "./glasses-presence";
+import { deviceLogScreen, noteDeviceLog } from "../crossplay/device-log-runtime";
 import { timerEngine } from "../apps/timer/timer-engine";
 import { registerNavigateTools } from "../assistant/navigate-tools";
 import { registerRoamTools } from "../assistant/roam-tools";
@@ -729,6 +730,7 @@ class DashboardController {
   }
 
   private handleScreenStateChanged(on: boolean): void {
+    deviceLogScreen(on);
     if (on) {
       this.cancelEvenHubSuspendTimer();
       void this.ensureEvenHubSessionActive().catch((error) => {
@@ -3220,6 +3222,8 @@ class DashboardController {
 
   private appendLog(line: string): void {
     if (VERBOSE_CONTROLLER_LOG) console.log(`[${formatTimestamp(new Date())}] ${line}`);
+    // CrossPlay: the trace is also kept in the device log (app/crossplay/device-log.ts).
+    noteDeviceLog(line);
   }
 
   private setDisplayPreview(preview: ImageSource | null): void {

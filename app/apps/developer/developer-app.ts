@@ -12,6 +12,7 @@ import { ResourceUsageLayer } from "./resource-usage";
 import { RingStatusLayer } from "./ring-status";
 import { LoadAppFromQrLayer, LoadAppFromUrlLayer } from "./load-app";
 import { unicodeTestMenu } from "./unicode-test";
+import { deviceLogMenuItem } from "../../crossplay/device-log-menu";
 import { type AppContext } from "../app-definition";
 import {
   createInProcessWindow,
@@ -126,6 +127,8 @@ export function createDeveloperAppWindow(appContext: AppContext, options: InProc
           ctx.stack.push(new ResourceUsageLayer(DEVELOPER_WINDOW_ID, ctx.actions.requestRender));
         },
       },
+      // CrossPlay: the device log (app/crossplay/device-log.ts).
+      deviceLogMenuItem(MENU_LAYOUT),
       submenuItem("Debug tests", (ctx) => {
         ctx.stack.push(debugTestsMenu((inputCtx) => {
           const page = new InputEventsLayer(inputCtx.actions.requestRender,
