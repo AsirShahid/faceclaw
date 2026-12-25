@@ -47,10 +47,55 @@ glasses: it posts publicly as him.
 | "Hey Even" does nothing until it is turned on at Settings > Voice > Wakeword Action. Voice input starts from a gesture only. Upstream starts voice input on the wakeword. | one line in `app/ui/dashboard-settings.ts` | Ignore | `tests/crossplay-defaults.test.cjs` |
 | Colemak for a Bluetooth keyboard paired with the glasses, at Settings > Keyboard > Bluetooth keyboard > Layout. Shift, Caps Lock, key repeat and Ctrl chords follow the Colemak letter. Keybindings stay on the physical keys, and Caps Lock is still Caps Lock. | `app/g2/keyboard/keys.ts`, `app/g2/keyboard/service.ts`, `app/ui/keyboard-settings.ts`, and three lines in upstream's `tests/keybinding-settings.test.cjs` | US (QWERTY) | `tests/keyboard-layout.test.cjs` |
 | AI Chat's menu begins with "Ask again": the questions already asked, the open conversation's first, newest first, each once, up to eight. Choosing one sends it, so a ring or a watch can ask without a word being spoken. Upstream's menu begins with "New session", which is now second. | `app/apps/ai-chat/ai-chat-app.ts` | on; nothing to set | `tests/ai-chat-ask-again.test.cjs` |
+| A device log kept on the phone, for finding out afterwards why something went wrong and where the battery went. See "Device log" below. | new `app/crossplay/device-log*.ts`, three lines in `app/g2/dashboard-controller.ts`, three in `app/apps/developer/developer-app.ts` | kept on the phone; sending off | `tests/device-log.test.cjs` |
 
 The wakeword entry changes what Faceclaw does when the glasses report the wakeword. Whether the
 G2's own keyword spotter keeps running inside the glasses while the action is Ignore has not been
 checked on hardware.
+
+## Device log
+
+The same idea as the CrossPlay log on the Verta: a plain-text file, one line per event, with the
+battery level in it, that a server can collect and report on.
+
+What goes in:
+
+- the dashboard controller's own trace (connecting, waking, Even Hub, and every failure it already
+  described), which upstream only prints when a flag is set at build time;
+- `LINK up` / `LINK down`, `WORN on` / `WORN off`, `SCREEN on` / `SCREEN off`;
+- a `BATTERY` line at the first reading, whenever the glasses' level changes, when they go on or
+  off the charger, when the link drops, and before the log is sent:
+
+      01/12/27-09:21:00 INFO  CrossPlay BATTERY 87% discharging (level; ring 64%; case 100%) [use prev=88 wall=1260 link=1260 screen=312 worn=1260 wakes=9]
+
+  `use` is what the glasses did since the line before, in seconds: time on the clock, connected,
+  display on, worn, and how often the display came on. That is what tells an hour of reading from
+  an hour in a pocket.
+
+App and window names appear in it. Notification text and dictated words do not.
+
+It costs the glasses nothing. Every line is made from something the app was already told, so the
+log sends the glasses nothing, asks them nothing and runs no timer (a test checks the last two).
+Lines are held in memory and written to the file 40 at a time and whenever the display goes off.
+The file is cut back to its newer half when it passes 400,000 characters.
+
+Developer > Device log on the glasses:
+
+| Row | What it does |
+| --- | --- |
+| Show the last lines | The newest lines, as many as fit the page. |
+| Send now | Sends what the server does not have yet. |
+| Send by itself | Off by default. On: the log goes when the display turns off, at most every 30 minutes. |
+| Log address, Log name, Log password | Where it goes. The address has to be https and include its path. |
+
+The server is one of your own. It gets `PUT <address>` with HTTP Basic and a JSON body
+`{"dev": "faceclaw-g2", "fw", "boot", "gen", "from", "up_ms", "log"}`, under 96 KiB, and answers
+`{"ok": true, "dup": false}`. `gen` and `from` let it tell a piece it already has; when it says
+it has one, the piece is sent once more in a new generation, so a line can arrive twice but
+cannot go missing.
+
+Not checked on glasses: how often the firmware reports the battery level, and so how fine the
+BATTERY lines are.
 
 ## Tests
 
