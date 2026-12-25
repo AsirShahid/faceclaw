@@ -1,0 +1,93 @@
+# CrossPlay: Asir's Faceclaw fork
+
+A personal fork of [jimrandomh/faceclaw](https://github.com/jimrandomh/faceclaw) (GPLv3), the
+unofficial phone app and interface for the Even Realities G2. It follows the same rules as the
+KOReader CrossPlay fork for the PocketBook Verta: stay close to upstream, keep each change small,
+batch fixes, build only on request.
+
+Base: upstream `main` at `defc94be` (2026-12-13, three weeks after release 0.9.1).
+
+Nothing here has run on real glasses yet. Every item below is checked by the node test suite and
+the TypeScript compiler only.
+
+## Branches
+
+| Branch | What it is |
+| --- | --- |
+| `main` | Upstream `main`, untouched. Only ever fast-forwarded. |
+| `crossplay-next` | Work branch. Fixes are batched here. No build, no tag. |
+| `crossplay` | What the last release was built from. Moves only on a release. |
+
+Release tags are `crossplay-v<upstream version>-<n>`, for example `crossplay-v0.9.1-1`.
+
+## Where a change goes
+
+1. A feature that needs nothing from Faceclaw's insides: an Even Hub app in its own repository,
+   not this fork. It then also runs in the stock Even app and should carry over to later glasses.
+2. A different default: change the value where it is, mark the line with a `CrossPlay:` comment,
+   list it in the table below, and pin it with a test.
+3. Fork-only code: a new file where possible, hooked in with as few lines as possible.
+4. A fix or a general feature inside an upstream file: one small commit that could go upstream
+   unchanged, with a test that upstream's file fails.
+
+Upstream's tests load several UI files with their imports replaced by stand-ins
+(`app/ui/dashboard-settings.ts`, `app/ui/dashboard/settings-menus.ts` and
+`app/ui/keyboard-settings.ts` among them). A new import in such a file reads as undefined there,
+or is refused, until the test's list of stand-ins is extended: a first attempt at this batch took
+33 upstream tests down that way. Avoid new imports in the first two, and run the whole suite, not
+only the new tests.
+
+No pull request to upstream without Asir's go-ahead, and not before the change has run on real
+glasses: it posts publicly as him.
+
+## What differs from upstream
+
+| Change | Where | Default | Test |
+| --- | --- | --- | --- |
+| "Hey Even" does nothing until it is turned on at Settings > Voice > Wakeword Action. Voice input starts from a gesture only. Upstream starts voice input on the wakeword. | one line in `app/ui/dashboard-settings.ts` | Ignore | `tests/crossplay-defaults.test.cjs` |
+| Colemak for a Bluetooth keyboard paired with the glasses, at Settings > Keyboard > Bluetooth keyboard > Layout. Shift, Caps Lock, key repeat and Ctrl chords follow the Colemak letter. Keybindings stay on the physical keys, and Caps Lock is still Caps Lock. | `app/g2/keyboard/keys.ts`, `app/g2/keyboard/service.ts`, `app/ui/keyboard-settings.ts`, and three lines in upstream's `tests/keybinding-settings.test.cjs` | US (QWERTY) | `tests/keyboard-layout.test.cjs` |
+
+The wakeword entry changes what Faceclaw does when the glasses report the wakeword. Whether the
+G2's own keyword spotter keeps running inside the glasses while the action is Ignore has not been
+checked on hardware.
+
+## Tests
+
+    npm ci --ignore-scripts
+    npm test
+    npx tsc --noEmit -p tsconfig.json
+    ./lint.sh
+
+`npm test` compiles the platform-free modules and runs every `tests/*.test.cjs` under node. The
+second command type-checks the whole app, which the tests do not. Before a commit, also check
+that the new test fails against upstream's version of the file it covers.
+
+Not covered here: the NativeScript build, the Kotlin suite (`npm run test:kotlin`, needs the
+Android SDK) and anything on glasses.
+
+## Following upstream
+
+    git fetch upstream
+    git checkout main && git merge --ff-only upstream/main
+    git checkout crossplay-next && git rebase main
+    npm test
+
+Upstream moves fast (one developer, several commits a day). Rebase before starting any new work.
+
+## Builds
+
+There is no CrossPlay build yet, and none is made until Asir asks for one. When he does, it runs
+on GitHub Actions (a public repository's runs are free), never on a personal server: the build
+needs the Android SDK 36, JDK 21, node and NativeScript (upstream README, "Compiling").
+
+Upstream's release APK is signed with upstream's key, so a fork build installs as a different app
+signature: export the settings first with `scripts/pull_config.sh` and import them with
+`scripts/push_config.sh`.
+
+Leave Settings > Privacy > Faceclaw statistics on None in a fork build: the statistics go to
+upstream's server and a modified build would skew them.
+
+## Queue
+
+Unreleased work and ideas are tracked outside the repository, in
+`documents/devices/even-g2/PENDING_RELEASE.md` on Asir's server.

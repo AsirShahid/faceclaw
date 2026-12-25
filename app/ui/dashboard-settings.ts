@@ -1097,7 +1097,8 @@ export const wakeWordActionSetting = new ConfigSettingEnum<WakeWordAction>({
   id: "wake-word-action",
   label: "Wakeword Action (\"Hey Even\")",
   storageKey: "voice.wakeWordAction",
-  defaultValue: "voice-input",
+  // CrossPlay: upstream's default is "voice-input" (see CROSSPLAY.md).
+  defaultValue: "off",
   values: ["voice-input", "off", "turn-screen-on"],
   formatValue: (value) => wakeWordActionLabels[value] ?? value,
   description: "What saying \"Hey Even\" does: start voice input, just turn the screen on, or nothing.",
